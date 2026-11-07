@@ -881,7 +881,7 @@ export class TestPrintService {
         .gap-fill-preview td,
         .gap-fill-preview th,
         .assign-preview td {
-          border: 1px solid #d7deea;
+          border: 1px solid #222;
           padding: 0.7rem 0.8rem;
           vertical-align: middle;
           overflow-wrap: normal;
@@ -954,19 +954,19 @@ export class TestPrintService {
           max-width: 100%;
           table-layout: auto;
           border-collapse: collapse;
-          border: 1px solid #d7deea;
+          border: 1px solid #222;
         }
 
         .test-print-root .multiple-choice-preview td,
         .test-print-root .gap-fill-preview td {
           border: 0;
-          border-bottom: 1px solid #d7deea;
+          border-bottom: 1px solid #222;
           padding: 0.62rem 0.78rem;
         }
 
         .test-print-root .gap-fill-preview th {
           border: 0;
-          border-bottom: 1px solid #d7deea;
+          border-bottom: 1px solid #222;
           padding: 0.48rem 0.78rem;
         }
 
@@ -983,7 +983,7 @@ export class TestPrintService {
           padding-right: 0.4rem;
           text-align: center;
           white-space: nowrap;
-          border-left: 1px solid #d7deea;
+          border-left: 1px solid #222;
           font-weight: 700;
         }
 
