@@ -180,15 +180,39 @@ export class ExamplePreviewRendererService {
         `;
 
       case ExampleTypes.CONSTRUCTION: {
-        const image = isSolution
-          ? this.getConstructionSolutionImage(example)
-          : this.getConstructionTaskImage(example);
-        const width = isSolution
-          ? this.normalizeImageWidth((example as any).solutionImageWidth)
-          : this.normalizeImageWidth((example as any).imageWidth);
+        if (isSolution) {
+          const solutionText = this.renderMathHtml(
+            (example as any).solution || "",
+            example.variables,
+          );
+          const solutionImage = this.getConstructionSolutionImage(example);
+          const solutionImageWidth = this.normalizeImageWidth(
+            (example as any).solutionImageWidth,
+          );
+          const fallback = `<span class="muted">${this.escapeHtml(labels.noSolution ?? "")}</span>`;
+
+          return `
+            <div class="construction-preview">
+              ${
+            solutionText
+              ? `<div class="solution-box rich-text multiline-text">${solutionText}</div>`
+              : !solutionImage
+                ? `<div class="solution-box rich-text multiline-text">${fallback}</div>`
+                : ""
+          }
+              ${
+            solutionImage
+              ? `<div class="solution-image-preview image-preview-frame"><img src="${this.escapeHtml(solutionImage)}" alt="${this.escapeHtml(labels.imagePreviewAlt ?? "")}" class="image-preview" style="width:${solutionImageWidth}px;max-width:100%;height:auto;" /></div>`
+              : ""
+          }
+            </div>
+          `;
+        }
+
+        const image = this.getConstructionTaskImage(example);
+        const width = this.normalizeImageWidth((example as any).imageWidth);
         const displaySettings = this.getDisplaySettings(example);
-        const showTaskImageLabel =
-          !isSolution && displaySettings.showTaskImageLabel !== false;
+        const showTaskImageLabel = displaySettings.showTaskImageLabel !== false;
         const taskImageLabel = labels.taskImage ?? "Aufgabenbild";
         const noTaskImage = labels.noTaskImage ?? "";
 
