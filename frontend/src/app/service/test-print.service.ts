@@ -987,6 +987,18 @@ export class TestPrintService {
           font-weight: 700;
         }
 
+        /* Zuordnung: gleicher dunkler Rahmen wie Multiple Choice / Lückentext.
+           Diese Regeln stehen bewusst nach buildPreviewCss(), damit die dortigen
+           hellgrauen Standardrahmen nicht mehr darüberliegen. */
+        .test-print-root .assign-preview table {
+          border-collapse: collapse;
+          border: 1px solid #222;
+        }
+
+        .test-print-root .assign-preview td {
+          border: 1px solid #222;
+        }
+
         @media print {
           .preview-panel {
             background: #fff;
