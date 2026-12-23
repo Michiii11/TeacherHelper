@@ -1,17 +1,29 @@
-import { TestBed } from '@angular/core/testing';
-import { CanActivateFn } from '@angular/router';
+import { firstValueFrom, of, throwError } from 'rxjs';
+import { AuthGuard } from './auth.guard';
+import { AuthService } from '../service/auth.service';
 
-import { authGuard } from './auth.guard';
+describe('AuthGuard', () => {
+  const login = jasmine.createSpy('login');
 
-describe('authGuard', () => {
-  const executeGuard: CanActivateFn = (...guardParameters) => 
-      TestBed.runInInjectionContext(() => authGuard(...guardParameters));
+  beforeEach(() => login.calls.reset());
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({});
+  it('allows authenticated users', async () => {
+    const guard = new AuthGuard({ loggedIn$: of(true), login } as unknown as AuthService);
+    expect(await firstValueFrom(guard.canActivate())).toBeTrue();
+    expect(login).not.toHaveBeenCalled();
   });
 
-  it('should be created', () => {
-    expect(executeGuard).toBeTruthy();
+  it('redirects an unauthenticated user to login', async () => {
+    const guard = new AuthGuard({ loggedIn$: of(false), login } as unknown as AuthService);
+    expect(await firstValueFrom(guard.canActivate())).toBeFalse();
+    expect(login).toHaveBeenCalledTimes(1);
+  });
+
+  it('redirects to login when authentication fails', async () => {
+    const guard = new AuthGuard({
+      loggedIn$: throwError(() => new Error('Authentication failed')), login
+    } as unknown as AuthService);
+    expect(await firstValueFrom(guard.canActivate())).toBeFalse();
+    expect(login).toHaveBeenCalledTimes(1);
   });
 });

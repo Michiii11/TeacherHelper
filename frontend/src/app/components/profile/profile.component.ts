@@ -670,7 +670,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
             { duration: 3000 }
           );
 
-          setTimeout(() => this.loadSubscription(), 800);
+          this.loadSubscription();
         },
         error: (err) => {
           this.snack.open(
@@ -772,7 +772,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
             { duration: 3200 }
           );
 
-          setTimeout(() => this.loadSubscription(), 800);
+          this.loadSubscription();
         },
         error: (err) => {
           this.snack.open(
@@ -824,7 +824,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
             { duration: 4200 }
           );
 
-          setTimeout(() => this.loadSubscription(), 800);
+          this.loadSubscription();
         },
         error: (err) => {
           this.snack.open(

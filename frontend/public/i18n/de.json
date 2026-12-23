@@ -108,7 +108,7 @@
         "currentPeriodCredit": "Gutschrift für den laufenden Zeitraum",
         "nextFullMonth": "Nächster voller Abrechnungsmonat",
         "nextCharge": "Nächste Abbuchung",
-        "nextChargeHint": "Summe aus anteiliger Anpassung und nächstem vollen Abrechnungsmonat.",
+        "nextChargeHint": "Geschätzter Rechnungsbetrag laut Stripe, inklusive anteiliger Anpassung, Rabatten und Guthaben, sofern anwendbar.",
         "afterwardsTitle": "Danach regulär",
         "aroundDay": "monatlich rund um den {{day}}.",
         "cancelRemoved": "Deine vorgemerkte Kündigung wird durch diesen Planwechsel wieder aufgehoben.",
@@ -486,12 +486,14 @@
     },
     "plans": {
       "free": {
+        "price": "0 €",
         "subtitle": "Gratis starten.",
         "f1": "1 Sammlung (keine Mitglieder)",
         "f2": "50 Beispiele",
         "f3": "5 Tests"
       },
       "pro": {
+        "price": "5 € / Monat",
         "badge": "Beliebt",
         "subtitle": "Für einzelne Lehrkräfte.",
         "f1": "5 Sammlungen (je 5 Mitglieder)",
@@ -499,6 +501,7 @@
         "f3": "50 Tests"
       },
       "school": {
+        "price": "ab 20 € / Monat",
         "subtitle": "Für Schulen und größere Teams.",
         "f1": "Ab 20 Nutzerplätze & 20 Sammlungen",
         "f2": "∞ Beispiele",

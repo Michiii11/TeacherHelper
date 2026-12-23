@@ -26,7 +26,7 @@ export interface Test {
   defaultTaskSpacing: number;
   gradingMode: TestGradingMode;
   gradingSystemName: string;
-  taskSpacingMap: Record<number, number>;
+  taskSpacingMap: Record<string, number>;
   gradingSchema: GradingLevel[];
   gradePercentages: Record<number, number>;
   manualGradeMinimums: Record<number, number>;

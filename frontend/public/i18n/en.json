@@ -108,7 +108,7 @@
         "currentPeriodCredit": "Credit for the current period",
         "nextFullMonth": "Next full billing month",
         "nextCharge": "Next charge",
-        "nextChargeHint": "Total of the prorated adjustment and the next full billing month.",
+        "nextChargeHint": "Estimated Stripe invoice amount, including proration, discounts and credits where applicable.",
         "afterwardsTitle": "After that",
         "aroundDay": "monthly around the {{day}}.",
         "cancelRemoved": "Your scheduled cancellation will be removed by this plan change.",
@@ -495,12 +495,14 @@
     },
     "plans": {
       "free": {
+        "price": "€0",
         "subtitle": "Start for free.",
         "f1": "1 collection (no members)",
         "f2": "50 exercises",
         "f3": "5 tests"
       },
       "pro": {
+        "price": "€5 / month",
         "badge": "Popular",
         "subtitle": "For individual teachers.",
         "f1": "5 collections (5 members each)",
@@ -508,6 +510,7 @@
         "f3": "50 tests"
       },
       "school": {
+        "price": "from €20 / month",
         "subtitle": "For schools and larger teams.",
         "f1": "From 20 user seats & 20 collections",
         "f2": "∞ exercises",

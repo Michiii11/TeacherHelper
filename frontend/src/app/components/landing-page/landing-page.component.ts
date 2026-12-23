@@ -55,9 +55,9 @@ export class LandingPageComponent {
   ];
 
   readonly plans: Plan[] = [
-    { id: 'free', name: 'Free', price: '0€', subtitle: 'landing.plans.free.subtitle', features: ['landing.plans.free.f1', 'landing.plans.free.f2', 'landing.plans.free.f3'] },
-    { id: 'pro', name: 'Pro', price: '5€ / Monat', subtitle: 'landing.plans.pro.subtitle', badge: 'landing.plans.pro.badge', highlight: true, features: ['landing.plans.pro.f1', 'landing.plans.pro.f2', 'landing.plans.pro.f3'] },
-    { id: 'school', name: 'School', price: '30€ / Monat', subtitle: 'landing.plans.school.subtitle', features: ['landing.plans.school.f1', 'landing.plans.school.f2', 'landing.plans.school.f3'] }
+    { id: 'free', name: 'Free', price: 'landing.plans.free.price', subtitle: 'landing.plans.free.subtitle', features: ['landing.plans.free.f1', 'landing.plans.free.f2', 'landing.plans.free.f3'] },
+    { id: 'pro', name: 'Pro', price: 'landing.plans.pro.price', subtitle: 'landing.plans.pro.subtitle', badge: 'landing.plans.pro.badge', highlight: true, features: ['landing.plans.pro.f1', 'landing.plans.pro.f2', 'landing.plans.pro.f3'] },
+    { id: 'school', name: 'School', price: 'landing.plans.school.price', subtitle: 'landing.plans.school.subtitle', features: ['landing.plans.school.f1', 'landing.plans.school.f2', 'landing.plans.school.f3'] }
   ];
 
   login(): void { this.auth.login(); }

@@ -332,6 +332,23 @@ public class SubscriptionResource {
         }
     }
 
+    static InvoiceCreatePreviewParams.SubscriptionDetails buildPlanChangePreviewDetails(
+            String subscriptionItemId, String priceId, long quantity, long prorationDate) {
+        return InvoiceCreatePreviewParams.SubscriptionDetails.builder()
+                // The actual plan change also removes a scheduled cancellation.
+                .setCancelAtPeriodEnd(false)
+                .setProrationBehavior(
+                        InvoiceCreatePreviewParams.SubscriptionDetails.ProrationBehavior.CREATE_PRORATIONS
+                )
+                .setProrationDate(prorationDate)
+                .addItem(InvoiceCreatePreviewParams.SubscriptionDetails.Item.builder()
+                        .setId(subscriptionItemId)
+                        .setPrice(priceId)
+                        .setQuantity(quantity)
+                        .build())
+                .build();
+    }
+
     @POST
     @Path("/preview-change")
     public Response previewPlanChange(ChangePlanRequest request) {
@@ -428,21 +445,8 @@ public class SubscriptionResource {
             SubscriptionItem item = subscription.getItems().getData().getFirst();
             long prorationDate = Instant.now().getEpochSecond();
 
-            InvoiceCreatePreviewParams.SubscriptionDetails.Item previewItem =
-                    InvoiceCreatePreviewParams.SubscriptionDetails.Item.builder()
-                            .setId(item.getId())
-                            .setPrice(priceId)
-                            .setQuantity(quantity)
-                            .build();
-
             InvoiceCreatePreviewParams.SubscriptionDetails subscriptionDetails =
-                    InvoiceCreatePreviewParams.SubscriptionDetails.builder()
-                            .setProrationBehavior(
-                                    InvoiceCreatePreviewParams.SubscriptionDetails.ProrationBehavior.CREATE_PRORATIONS
-                            )
-                            .setProrationDate(prorationDate)
-                            .addItem(previewItem)
-                            .build();
+                    buildPlanChangePreviewDetails(item.getId(), priceId, quantity, prorationDate);
 
             InvoiceCreatePreviewParams params = InvoiceCreatePreviewParams.builder()
                     .setSubscription(user.getStripeSubscriptionId())
@@ -632,6 +636,9 @@ public class SubscriptionResource {
                     .build();
 
             Subscription updatedSubscription = subscription.update(params, requestOptions);
+            // Commit the Stripe-confirmed state before the client reloads its plan.
+            // Webhooks remain the independent reconciliation path.
+            stripeWebhookService.syncSubscriptionForUser(user.getId(), updatedSubscription);
 
             return Response.ok(Map.of(
                     "plan", plan,
@@ -684,6 +691,7 @@ public class SubscriptionResource {
                     .build();
 
             Subscription updated = subscription.update(params, requestOptions);
+            stripeWebhookService.syncSubscriptionForUser(user.getId(), updated);
 
             return Response.ok(Map.of(
                     "subscriptionId", updated.getId(),
@@ -735,6 +743,7 @@ public class SubscriptionResource {
                     .build();
 
             Subscription updated = subscription.update(params, requestOptions);
+            stripeWebhookService.syncSubscriptionForUser(user.getId(), updated);
 
             return Response.ok(Map.of(
                     "subscriptionId", updated.getId(),

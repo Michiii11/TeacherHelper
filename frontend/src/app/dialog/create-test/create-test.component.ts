@@ -30,6 +30,7 @@ import { TestSelectedExamplesComponent } from './test-selected-examples/test-sel
 import { TestAdvancedSettingsComponent } from './test-advanced-settings/test-advanced-settings.component';
 import { TestPrintPreviewPaneComponent } from './test-print-preview-pane/test-print-preview-pane.component';
 import { ExamplePreviewRendererService } from '../../service/example-preview-renderer.service';
+import { normalizeTaskSpacingMap } from './task-spacing';
 
 type GradeMode = 'auto' | 'manual';
 type GradePresetKey = 'AT' | 'DE' | 'US' | 'MITARBEIT' | 'CUSTOM';
@@ -1332,7 +1333,7 @@ export class CreateTestComponent implements OnInit, OnDestroy {
     this.defaultTaskSpacing = this.normalizeSpacingValue(defaultSpacing);
     this.spacingForAll = this.defaultTaskSpacing;
 
-    this.taskSpacingMap = this.normalizeNumberMap(
+    this.taskSpacingMap = normalizeTaskSpacingMap(
       response?.taskSpacingMap ??
       response?.layoutSettings?.taskSpacingMap ??
       {}
