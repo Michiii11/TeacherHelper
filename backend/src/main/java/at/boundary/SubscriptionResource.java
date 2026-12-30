@@ -19,6 +19,8 @@ import com.stripe.net.RequestOptions;
 import com.stripe.param.checkout.SessionCreateParams;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.transaction.Transactional;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -88,9 +90,10 @@ public class SubscriptionResource {
         long examples = subscriptionLimitService.countExamplesInOwnedCollections(user.getId());
         long tests = subscriptionLimitService.countTestsInOwnedCollections(user.getId());
 
-        long schoolUsers = plan == at.enums.SubscriptionModel.SCHOOL
-                ? subscriptionLimitService.countTotalSchoolUsers(user.getId())
-                : 0;
+        long totalSchoolUsers = subscriptionLimitService.countTotalSchoolUsers(user.getId());
+        long schoolUsers = plan == at.enums.SubscriptionModel.SCHOOL ? totalSchoolUsers : 0;
+        long schoolReservedUsers = totalSchoolUsers
+                + subscriptionLimitService.countPendingAdditionalSchoolUsers(user.getId());
 
         int maxCollectionMembers = countMaxMembersInOwnedCollection(user);
 
@@ -111,7 +114,8 @@ public class SubscriptionResource {
                         examples,
                         tests,
                         schoolUsers,
-                        maxCollectionMembers
+                        maxCollectionMembers,
+                        schoolReservedUsers
                 ),
                 new SubscriptionDTO.LimitsDTO(
                         nullableLimit(limits.maxCollections()),
@@ -514,8 +518,14 @@ public class SubscriptionResource {
 
     @POST
     @Path("/change-plan")
+    @Transactional
     public Response changePlan(ChangePlanRequest request) {
         User user = userRepository.getOrCreateAuth0User(jwt);
+        // Share the owner row lock with collection creation, invitations and
+        // acceptance, holding it until the confirmed Stripe state is committed.
+        // Refresh after lock acquisition so a waiting request sees current capacity.
+        em.flush();
+        em.refresh(user, LockModeType.PESSIMISTIC_WRITE);
 
         if (user.getStripeSubscriptionId() == null || user.getStripeSubscriptionId().isBlank()) {
             return Response.status(Response.Status.CONFLICT)
@@ -871,13 +881,14 @@ public class SubscriptionResource {
                 .orElse(0);
     }
 
-    private Response validateSchoolCapacity(User user, long requestedSeats) {
+    Response validateSchoolCapacity(User user, long requestedSeats) {
         long collections = subscriptionLimitService.countOwnedCollections(user.getId());
         long schoolUsers = subscriptionLimitService.countTotalSchoolUsers(user.getId());
+        long pendingSchoolUsers = subscriptionLimitService.countPendingAdditionalSchoolUsers(user.getId());
 
         long minimumRequiredSeats = Math.max(
                 SCHOOL_MIN_SEATS,
-                Math.max(collections, schoolUsers)
+                Math.max(collections, schoolUsers + pendingSchoolUsers)
         );
 
         if (requestedSeats >= minimumRequiredSeats) {
@@ -889,7 +900,8 @@ public class SubscriptionResource {
                         "code", "SCHOOL_CAPACITY_BELOW_USAGE",
                         "minimumSeats", minimumRequiredSeats,
                         "collections", collections,
-                        "schoolUsers", schoolUsers
+                        "schoolUsers", schoolUsers,
+                        "pendingSchoolUsers", pendingSchoolUsers
                 ))
                 .build();
     }

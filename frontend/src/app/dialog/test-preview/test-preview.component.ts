@@ -62,6 +62,7 @@ export class TestPreviewComponent implements OnInit, OnDestroy {
   printCopies = 1;
   includeSolutionSheet = false;
   previewHtml: SafeHtml = '';
+  private previewRevision = 0;
   labels: TestPrintLabels = this.buildPrintLabels();
 
   isLoading = true;
@@ -115,6 +116,7 @@ export class TestPreviewComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.previewRevision++;
     this.exampleImageObjectUrls.forEach(url => URL.revokeObjectURL(url));
     this.exampleImageObjectUrls.clear();
     this.exampleImageObjectUrlCache.clear();
@@ -222,8 +224,8 @@ export class TestPreviewComponent implements OnInit, OnDestroy {
     this.printCopies = Math.max(1, (this.printCopies || 1) - 1);
   }
 
-  printPreview(): void {
-    const success = this.testPrintService.printTest(this.test, this.buildResolvedExamplesForPreview(), {
+  async printPreview(): Promise<void> {
+    const success = await this.testPrintService.printTest(this.test, this.buildResolvedExamplesForPreview(), {
       printCopies: this.printCopies,
       includeSolutionSheet: this.includeSolutionSheet,
       getGradeRangeLabel: (gradeOrIndex) => this.getGradeRangeLabelByIndex(gradeOrIndex - 1),
@@ -235,7 +237,7 @@ export class TestPreviewComponent implements OnInit, OnDestroy {
     });
 
     if (!success) {
-      this.snackBar.open('Druckvorschau konnte nicht geöffnet werden.', 'OK', { duration: 3000 });
+      this.snackBar.open(this.translateOrFallback('createTest.preview.printError', 'Druckvorschau konnte nicht geöffnet werden.'), 'OK', { duration: 3000 });
     }
   }
 
@@ -247,6 +249,7 @@ export class TestPreviewComponent implements OnInit, OnDestroy {
 
   private buildPrintLabels(): TestPrintLabels {
     return {
+      pageBreak: this.translateOrFallback('createTest.preview.pageBreak', 'Seitenumbruch'),
       name: this.translateOrFallback('createTest.preview.name', 'Name'),
       class: this.translateOrFallback('createTest.preview.class', 'Class'),
       date: this.translateOrFallback('createTest.preview.date', 'Date'),
@@ -283,21 +286,26 @@ export class TestPreviewComponent implements OnInit, OnDestroy {
     return document.documentElement.classList.contains('dark-mode') || document.body.classList.contains('dark-mode');
   }
 
-  private refreshPreviewHtml(): void {
+  private async refreshPreviewHtml(): Promise<void> {
+    const revision = ++this.previewRevision;
     this.labels = this.buildPrintLabels();
 
-    const html = this.testPrintService.buildPreviewHtml(this.test, this.buildResolvedExamplesForPreview(), {
-      printCopies: 1,
-      includeSolutionSheet: this.includeSolutionSheet,
-      getGradeRangeLabel: (gradeOrIndex: number) => this.getGradeRangeLabelByIndex(gradeOrIndex - 1),
-      getTaskSpacing: (exampleId) => this.getTaskSpacing(exampleId),
-      getQuestionWithGapLabels: (example) => this.getQuestionWithGapLabels(example),
-      getLetter: (index) => this.getLetter(index),
-      labels: this.labels,
-      branding: this.resolveBranding(),
-    });
+    try {
+      const html = await this.testPrintService.buildPreviewHtml(this.test, this.buildResolvedExamplesForPreview(), {
+        printCopies: 1,
+        includeSolutionSheet: this.includeSolutionSheet,
+        getGradeRangeLabel: (gradeOrIndex: number) => this.getGradeRangeLabelByIndex(gradeOrIndex - 1),
+        getTaskSpacing: (exampleId) => this.getTaskSpacing(exampleId),
+        getQuestionWithGapLabels: (example) => this.getQuestionWithGapLabels(example),
+        getLetter: (index) => this.getLetter(index),
+        labels: this.labels,
+        branding: this.resolveBranding(),
+      });
 
-    this.previewHtml = this.sanitizer.bypassSecurityTrustHtml(html);
+      if (revision === this.previewRevision) this.previewHtml = this.sanitizer.bypassSecurityTrustHtml(html);
+    } catch (error) {
+      console.error('Print preview layout failed', error);
+    }
   }
 
   private buildResolvedExamplesForPreview(): TestExampleDTO[] {
@@ -571,7 +579,7 @@ export class TestPreviewComponent implements OnInit, OnDestroy {
       this.test.defaultTaskSpacing
     );
 
-    this.test.taskSpacingMap = this.normalizeNumberMap(
+    this.test.taskSpacingMap = this.normalizeStringNumberMap(
       response?.taskSpacingMap ??
       response?.layoutSettings?.taskSpacingMap ??
       {}
@@ -633,6 +641,23 @@ export class TestPreviewComponent implements OnInit, OnDestroy {
 
       if (Number.isFinite(numericKey) && Number.isFinite(numericValue)) {
         normalized[numericKey] = numericValue;
+      }
+    }
+
+    return normalized;
+  }
+
+  private normalizeStringNumberMap(
+    input: Record<string, number> | Record<number, number> | null | undefined
+  ): Record<string, number> {
+    const normalized: Record<string, number> = {};
+
+    for (const [key, value] of Object.entries(input ?? {})) {
+      const normalizedKey = String(key ?? '').trim();
+      const numericValue = Number(value);
+
+      if (normalizedKey && Number.isFinite(numericValue)) {
+        normalized[normalizedKey] = this.normalizeSpacingValue(numericValue);
       }
     }
 

@@ -1,3 +1,5 @@
+import { smokeTestProviders } from '../../testing/smoke-test-providers';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { NotFoundComponent } from './not-found.component';
@@ -8,7 +10,8 @@ describe('NotFoundComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [NotFoundComponent]
+      imports: [NotFoundComponent, NoopAnimationsModule],
+      providers: [...smokeTestProviders()]
     })
     .compileComponents();
 

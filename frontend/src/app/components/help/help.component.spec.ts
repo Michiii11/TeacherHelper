@@ -1,3 +1,5 @@
+import { smokeTestProviders } from '../../testing/smoke-test-providers';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { HelpComponent } from './help.component';
@@ -8,7 +10,8 @@ describe('HelpComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [HelpComponent]
+      imports: [HelpComponent, NoopAnimationsModule],
+      providers: [...smokeTestProviders()]
     })
     .compileComponents();
 

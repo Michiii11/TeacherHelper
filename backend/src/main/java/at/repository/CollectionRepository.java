@@ -282,6 +282,7 @@ public class CollectionRepository {
                     .build();
         }
 
+        em.refresh(user);
         Response collectionLimitError = validateCollectionCreationCapacity(user);
         if (collectionLimitError != null) {
             return collectionLimitError;
@@ -917,6 +918,7 @@ public class CollectionRepository {
                 LockModeType.PESSIMISTIC_WRITE
         );
 
+        em.refresh(owner);
         Response inviteCapacityError = validateInvitationCapacity(
                 collection,
                 owner,
@@ -988,6 +990,7 @@ public class CollectionRepository {
                         LockModeType.PESSIMISTIC_WRITE
                 );
 
+                em.refresh(owner);
                 Response acceptanceCapacityError = validateAcceptanceCapacity(
                         collection,
                         owner,

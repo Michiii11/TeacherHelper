@@ -8,6 +8,7 @@ export interface SubscriptionUsageDTO {
   examples: number;
   tests: number;
   schoolUsers: number;
+  schoolReservedUsers?: number;
   maxCollectionMembers: number;
 }
 

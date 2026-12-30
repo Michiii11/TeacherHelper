@@ -113,6 +113,8 @@ export class CreateTestComponent implements OnInit, OnDestroy {
   mobilePane: 'editor' | 'preview' = 'editor';
 
   previewHtml: SafeHtml = '';
+  private previewRevision = 0;
+  private previewRenderTimer?: ReturnType<typeof setTimeout>;
   labels: TestPrintLabels = this.buildPrintLabels();
 
   allExamples: ExampleDTO[] = [];
@@ -344,6 +346,8 @@ export class CreateTestComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.previewRevision++;
+    if (this.previewRenderTimer !== undefined) clearTimeout(this.previewRenderTimer);
     this.exampleImageObjectUrls.forEach(url => URL.revokeObjectURL(url));
     this.exampleImageObjectUrls.clear();
     this.exampleImageObjectUrlCache.clear();
@@ -362,6 +366,7 @@ export class CreateTestComponent implements OnInit, OnDestroy {
 
   setIncludeSolutionSheet(value: boolean): void {
     this.includeSolutionSheet = value;
+    this.refreshPreviewHtml();
   }
 
   async addExampleToSelection(example: Example | ExampleDTO): Promise<void> {
@@ -1020,9 +1025,9 @@ export class CreateTestComponent implements OnInit, OnDestroy {
     return String.fromCharCode(65 + i);
   }
 
-  printPreview(): void {
+  async printPreview(): Promise<void> {
     this.attachPersistedSettingsToPayload();
-    this.testPrintService.printTest(this.test, this.buildResolvedExamplesForPreview(), {
+    const success = await this.testPrintService.printTest(this.test, this.buildResolvedExamplesForPreview(), {
       printCopies: this.printCopies,
       includeSolutionSheet: this.includeSolutionSheet,
       getGradeRangeLabel: (gradeOrIndex: number) => this.getGradeRangeLabelByIndex(gradeOrIndex - 1),
@@ -1032,6 +1037,7 @@ export class CreateTestComponent implements OnInit, OnDestroy {
       labels: this.labels,
       branding: this.resolveBranding(),
     });
+    if (!success) this.snackBar.open(this.translateOrFallback('createTest.preview.printError', 'Druckvorschau konnte nicht geöffnet werden.'), 'OK', { duration: 3000 });
   }
 
 
@@ -1042,6 +1048,7 @@ export class CreateTestComponent implements OnInit, OnDestroy {
 
   private buildPrintLabels(): TestPrintLabels {
     return {
+      pageBreak: this.translateOrFallback('createTest.preview.pageBreak', 'Seitenumbruch'),
       name: this.translateOrFallback('createTest.preview.name', 'Name'),
       class: this.translateOrFallback('createTest.preview.class', 'Class'),
       date: this.translateOrFallback('createTest.preview.date', 'Date'),
@@ -1105,15 +1112,19 @@ export class CreateTestComponent implements OnInit, OnDestroy {
   }
 
   private buildResolvedExamplesForPreview(): TestExampleDTO[] {
-    return this.selectedExamples.map(entry => ({
-      ...entry,
-      title: this.getResolvedEntryTitle(entry),
-      variableValues: {
+    return this.selectedExamples.map(entry => {
+      const variableValues = {
         ...this.buildDefaultVariableValues(entry.example),
         ...(entry.variableValues ?? {}),
-      },
-      example: this.buildPreviewExample(entry),
-    }));
+      };
+
+      return {
+        ...entry,
+        title: this.resolveVariables(entry.title?.trim() || '', variableValues, entry.example),
+        variableValues,
+        example: this.buildPreviewExample(entry),
+      };
+    });
   }
 
   /**
@@ -1198,21 +1209,37 @@ export class CreateTestComponent implements OnInit, OnDestroy {
   }
 
   private refreshPreviewHtml(): void {
+    const revision = ++this.previewRevision;
+    // Sliders and editor typing can emit many events in quick succession.
+    // Avoid measuring a separate A4 iframe for each intermediate value.
+    if (this.previewRenderTimer !== undefined) clearTimeout(this.previewRenderTimer);
+    this.previewRenderTimer = setTimeout(() => {
+      this.previewRenderTimer = undefined;
+      void this.renderPreviewHtml(revision);
+    }, 80);
+  }
+
+  private async renderPreviewHtml(revision: number): Promise<void> {
+    if (revision !== this.previewRevision) return;
     this.attachPersistedSettingsToPayload();
     this.labels = this.buildPrintLabels();
 
-    const html = this.testPrintService.buildPreviewHtml(this.test, this.buildResolvedExamplesForPreview(), {
-      printCopies: 1,
-      includeSolutionSheet: this.includeSolutionSheet,
-      getGradeRangeLabel: (gradeOrIndex: number) => this.getGradeRangeLabelByIndex(gradeOrIndex - 1),
-      getTaskSpacing: (exampleId) => this.getTaskSpacing(exampleId),
-      getQuestionWithGapLabels: (example) => this.getQuestionWithGapLabels(example),
-      getLetter: (index) => this.getLetter(index),
-      labels: this.labels,
-      branding: this.resolveBranding(),
-    });
+    try {
+      const html = await this.testPrintService.buildPreviewHtml(this.test, this.buildResolvedExamplesForPreview(), {
+        printCopies: 1,
+        includeSolutionSheet: this.includeSolutionSheet,
+        getGradeRangeLabel: (gradeOrIndex: number) => this.getGradeRangeLabelByIndex(gradeOrIndex - 1),
+        getTaskSpacing: (exampleId) => this.getTaskSpacing(exampleId),
+        getQuestionWithGapLabels: (example) => this.getQuestionWithGapLabels(example),
+        getLetter: (index) => this.getLetter(index),
+        labels: this.labels,
+        branding: this.resolveBranding(),
+      });
 
-    this.previewHtml = this.sanitizer.bypassSecurityTrustHtml(html);
+      if (revision === this.previewRevision) this.previewHtml = this.sanitizer.bypassSecurityTrustHtml(html);
+    } catch (error) {
+      console.error('Print preview layout failed', error);
+    }
   }
 
   private async hydrateConstructionImagesForExamples(examples: ExampleDTO[]): Promise<ExampleDTO[]> {
@@ -1466,14 +1493,18 @@ export class CreateTestComponent implements OnInit, OnDestroy {
   }
 
   openAddExampleDialog(): void {
+    const isMobile = window.innerWidth <= 768;
+
     const ref = this.dialog.open(ExamplePickerDialogComponent, {
-      width: 'min(1168px, calc(100vw - 48px))',
-      height: 'min(720px, calc(100vh - 48px))',
-      maxWidth: 'calc(100vw - 48px)',
-      maxHeight: 'calc(100vh - 48px)',
+      width: isMobile ? '100vw' : 'min(1168px, calc(100vw - 48px))',
+      height: isMobile ? '100dvh' : 'min(720px, calc(100vh - 48px))',
+      maxWidth: isMobile ? '100vw' : 'calc(100vw - 48px)',
+      maxHeight: isMobile ? '100dvh' : 'calc(100vh - 48px)',
       autoFocus: false,
       restoreFocus: false,
-      panelClass: 'example-picker-dialog-panel',
+      panelClass: isMobile
+        ? ['example-picker-dialog-panel', 'mobile-fullscreen-dialog']
+        : 'example-picker-dialog-panel',
       data: {
         examples: this.allExamples,
         selectedIds: this.selectedExamples.map(entry => entry.example.id),

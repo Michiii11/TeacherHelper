@@ -1,3 +1,5 @@
+import { smokeTestProviders } from '../../../testing/smoke-test-providers';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TestAdvancedSettingsComponent } from './test-advanced-settings.component';
@@ -8,7 +10,8 @@ describe('TestAdvancedSettingsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [TestAdvancedSettingsComponent]
+      imports: [TestAdvancedSettingsComponent, NoopAnimationsModule],
+      providers: [...smokeTestProviders()]
     })
     .compileComponents();
 

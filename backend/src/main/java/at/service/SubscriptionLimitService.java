@@ -1,5 +1,7 @@
 package at.service;
 
+import at.enums.InviteStatus;
+import at.enums.InviteType;
 import at.enums.SubscriptionModel;
 import at.enums.SubscriptionSource;
 import at.enums.SubscriptionStatus;
@@ -299,6 +301,32 @@ public class SubscriptionLimitService {
 
     public long countTotalSchoolUsers(UUID ownerId) {
         return 1L + countUniqueMembersInOwnedCollections(ownerId);
+    }
+
+    /**
+     * Pending invitations reserve one additional seat per distinct recipient,
+     * but not for someone already counted as an active member.
+     */
+    public long countPendingAdditionalSchoolUsers(UUID ownerId) {
+        return em.createQuery("""
+                SELECT COUNT(DISTINCT i.recipient.id)
+                FROM CollectionInvite i
+                WHERE i.collection.admin.id = :ownerId
+                  AND i.recipient.id <> :ownerId
+                  AND i.type = :type
+                  AND i.status = :status
+                  AND NOT EXISTS (
+                      SELECT c.id
+                      FROM Collection c
+                      JOIN c.users member
+                      WHERE c.admin.id = :ownerId
+                        AND member.id = i.recipient.id
+                  )
+                """, Long.class)
+                .setParameter("ownerId", ownerId)
+                .setParameter("type", InviteType.TEACHER_INVITATION)
+                .setParameter("status", InviteStatus.PENDING)
+                .getSingleResult();
     }
 
     private boolean isMemberInAnyOwnedCollection(UUID ownerId, UUID memberId) {

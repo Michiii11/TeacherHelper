@@ -1,3 +1,5 @@
+import { AuthService as Auth0Service } from '@auth0/auth0-angular';
+import { of } from 'rxjs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -17,6 +19,7 @@ describe('ProfileComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
+        { provide: Auth0Service, useValue: { isAuthenticated$: of(false) } },
         provideTranslateService({
           fallbackLang: 'de',
           lang: 'de'

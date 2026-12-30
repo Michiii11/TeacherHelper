@@ -206,6 +206,21 @@ export class CollectionComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.socketDestroyed = true;
+    if (this.reconnectTimer !== undefined) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = undefined;
+    }
+    const socket = this.socket;
+    this.socket = undefined;
+    if (socket) {
+      socket.onopen = null;
+      socket.onmessage = null;
+      socket.onclose = null;
+      socket.onerror = null;
+      socket.close();
+    }
+
     this.destroy$.next();
     this.destroy$.complete();
     this.navbarActions.clearAll();
@@ -345,6 +360,8 @@ export class CollectionComponent implements OnInit, OnDestroy {
   private reconnectTimer?: ReturnType<typeof setTimeout>;
   private socketDestroyed = false;
   private connectCollectionSocket(): void {
+    if (this.socketDestroyed) return;
+
     const socketUrl = this.service.getCollectionSocketUrl(this.schoolId);
 
     if (!socketUrl || typeof WebSocket === 'undefined') {

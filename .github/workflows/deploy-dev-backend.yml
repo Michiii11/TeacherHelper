@@ -42,7 +42,7 @@ jobs:
 
       - name: Build backend
         working-directory: ./backend
-        run: mvn clean package -DskipTests
+        run: mvn -B clean package
 
       - name: Deploy backend to Cloud Run
         env:
@@ -57,4 +57,4 @@ jobs:
             --region europe-west1 \
             --platform managed \
             --allow-unauthenticated \
-            --update-env-vars="STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY},STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET},STRIPE_PRICE_PRO=${STRIPE_PRICE_PRO},STRIPE_PRICE_SCHOOL=${STRIPE_PRICE_SCHOOL},STRIPE_PORTAL_CONFIGURATION_ID=${STRIPE_PORTAL_CONFIGURATION_ID}"
+            --update-env-vars="FLYWAY_OUT_OF_ORDER=true,STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY},STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET},STRIPE_PRICE_PRO=${STRIPE_PRICE_PRO},STRIPE_PRICE_SCHOOL=${STRIPE_PRICE_SCHOOL},STRIPE_PORTAL_CONFIGURATION_ID=${STRIPE_PORTAL_CONFIGURATION_ID}"

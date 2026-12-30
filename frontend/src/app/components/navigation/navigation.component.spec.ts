@@ -1,3 +1,5 @@
+import { provideTranslateService } from '@ngx-translate/core';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
@@ -5,9 +7,17 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { NavigationComponent } from './navigation.component';
 import { HttpService } from '../../service/http.service';
-import { AuthService } from '../../service/auth.service';
+import { AuthService as Auth0Service } from '@auth0/auth0-angular';
 
 class HttpServiceMock {
+  isAdmin() {
+    return of(true);
+  }
+
+  getUserInitials() {
+    return 'A';
+  }
+
   getUser() {
     return of({ username: 'admin' });
   }
@@ -49,10 +59,9 @@ class HttpServiceMock {
   }
 }
 
-class AuthServiceMock {
-  isAdmin() {
-    return of(true);
-  }
+class Auth0ServiceMock {
+  isAuthenticated$ = of(true);
+  logout = jasmine.createSpy('logout');
 }
 
 describe('NavigationComponent', () => {
@@ -61,11 +70,12 @@ describe('NavigationComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [NavigationComponent],
+      imports: [NavigationComponent, NoopAnimationsModule],
       providers: [
         provideRouter([]),
+        provideTranslateService({lang: 'de'}),
         { provide: HttpService, useClass: HttpServiceMock },
-        { provide: AuthService, useClass: AuthServiceMock },
+        { provide: Auth0Service, useClass: Auth0ServiceMock },
         { provide: MatSnackBar, useValue: { open: () => undefined } }
       ]
     }).compileComponents();

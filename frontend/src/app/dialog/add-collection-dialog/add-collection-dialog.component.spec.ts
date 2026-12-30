@@ -1,3 +1,5 @@
+import { smokeTestProviders, testDialogProviders } from '../../testing/smoke-test-providers';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AddCollectionDialogComponent } from './add-collection-dialog.component';
@@ -8,7 +10,8 @@ describe('AddCollectionDialogComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [AddCollectionDialogComponent]
+      imports: [AddCollectionDialogComponent, NoopAnimationsModule],
+      providers: [...smokeTestProviders(), ...testDialogProviders({})]
     })
     .compileComponents();
 

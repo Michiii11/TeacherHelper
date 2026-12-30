@@ -197,7 +197,7 @@
         "chooseSchool": "School wählen",
         "switchToSchool": "Zu School wechseln",
         "note": "Planwechsel erfolgen direkt hier. Beim Wechsel zu Free wird die Kündigung zum Ende des bezahlten Abrechnungszeitraums vorgemerkt.",
-        "schoolMinimumUsage": "Wegen deiner aktuellen Nutzung sind mindestens {{minimumSeats}} Plätze erforderlich.",
+        "schoolMinimumUsage": "Deine Sammlungen, Mitglieder und offenen Einladungen erfordern mindestens {{minimumSeats}} Plätze.",
         "proUsageTooHigh": "Für Pro musst du zuerst auf höchstens 5 Sammlungen, 500 Beispiele, 50 Tests und 5 Mitglieder je Sammlung reduzieren.",
         "adminManaged": "Dieses Abo wird von einem Administrator verwaltet. Änderungen am Plan sind hier nicht möglich."
       },
@@ -214,7 +214,7 @@
         "cancellationScheduled": "Kündigung vorgemerkt. Dein Plan bleibt bis zum Ende des Abrechnungszeitraums aktiv.",
         "cancelError": "Abo konnte nicht gekündigt werden.",
         "portalError": "Aboverwaltung konnte nicht geöffnet werden.",
-        "schoolCapacityBelowUsage": "Du verwendest aktuell mehr Plätze oder Sammlungen. Der School-Plan muss mindestens {{minimumSeats}} Plätze haben.",
+        "schoolCapacityBelowUsage": "Deine Sammlungen, Mitglieder und offenen Einladungen erfordern mindestens {{minimumSeats}} Plätze im School-Plan.",
         "proCapacityBelowUsage": "Deine aktuelle Nutzung überschreitet die Pro-Limits. Reduziere zuerst Sammlungen, Beispiele, Tests oder Mitglieder."
       },
       "overLimit": {
@@ -935,6 +935,8 @@
       "confirm": "Schließen"
     },
     "preview": {
+      "pageBreak": "Seitenumbruch",
+      "printError": "Druckvorschau konnte nicht geöffnet werden.",
       "previewTitle": "Vorschau",
       "name": "Name",
       "class": "Klasse",
@@ -1494,7 +1496,7 @@
     "collectionNameEmpty": "Bitte gib einen Namen für die Sammlung ein.",
     "collectionNameExists": "Eine Sammlung mit diesem Namen existiert bereits.",
     "userNotFound": "Der Benutzer konnte nicht gefunden werden.",
-    "schoolCapacityBelowUsage": "Die gewünschte School-Kapazität ist kleiner als deine aktuelle Nutzung. Erforderlich sind mindestens {{minimumSeats}} Plätze.",
+    "schoolCapacityBelowUsage": "Deine Sammlungen, Mitglieder und offenen Einladungen erfordern mindestens {{minimumSeats}} Plätze.",
     "proCapacityBelowUsage": "Deine aktuelle Nutzung liegt über den Pro-Limits. Reduziere zuerst Sammlungen, Beispiele, Tests oder Mitglieder."
   }
 }

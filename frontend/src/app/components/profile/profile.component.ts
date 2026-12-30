@@ -373,7 +373,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
 
   getMinimumSchoolSeatsRequired(): number {
     const collections = this.subscription?.usage.collections ?? 0;
-    const schoolUsers = this.subscription?.usage.schoolUsers ?? 0;
+    const schoolUsers = this.subscription?.usage.schoolReservedUsers ?? this.subscription?.usage.schoolUsers ?? 0;
 
     return Math.max(
       this.minSchoolSeats,

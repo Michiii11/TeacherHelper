@@ -1,3 +1,5 @@
+import { smokeTestProviders, testDialogProviders } from '../../testing/smoke-test-providers';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { FolderPickerDialogComponent } from './folder-picker-dialog.component';
@@ -8,7 +10,8 @@ describe('FolderPickerDialogComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [FolderPickerDialogComponent]
+      imports: [FolderPickerDialogComponent, NoopAnimationsModule],
+      providers: [...smokeTestProviders(), ...testDialogProviders({ title: 'Choose folder', rootLabel: 'Root', currentFolderId: null, folders: [] })]
     })
     .compileComponents();
 

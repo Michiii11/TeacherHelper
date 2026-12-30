@@ -1,3 +1,4 @@
+import { smokeTestProviders } from '../testing/smoke-test-providers';
 import { TestBed } from '@angular/core/testing';
 
 import { LanguageService } from './language.service';
@@ -6,7 +7,7 @@ describe('LanguageService', () => {
   let service: LanguageService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({ providers: smokeTestProviders() });
     service = TestBed.inject(LanguageService);
   });
 

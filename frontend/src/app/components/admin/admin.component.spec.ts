@@ -1,3 +1,4 @@
+import { smokeTestProviders } from '../../testing/smoke-test-providers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { AdminComponent } from './admin.component';
@@ -8,7 +9,8 @@ describe('AdminComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [AdminComponent, NoopAnimationsModule]
+      imports: [AdminComponent, NoopAnimationsModule],
+      providers: [...smokeTestProviders()]
     }).compileComponents();
 
     fixture = TestBed.createComponent(AdminComponent);

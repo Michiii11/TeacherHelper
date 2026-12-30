@@ -1,3 +1,5 @@
+import { smokeTestProviders, testDialogProviders } from '../../testing/smoke-test-providers';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { CreateExampleComponent } from './create-example.component';
@@ -8,7 +10,8 @@ describe('CreateExampleComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [CreateExampleComponent]
+      imports: [CreateExampleComponent, NoopAnimationsModule],
+      providers: [...smokeTestProviders(), ...testDialogProviders({ schoolId: 'qa-school', exampleId: '', folderId: '' })]
     })
       .compileComponents();
 

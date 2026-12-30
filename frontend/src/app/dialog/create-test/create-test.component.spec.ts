@@ -7,7 +7,6 @@ import { of } from 'rxjs';
 
 import { CreateTestComponent } from './create-test.component';
 import { HttpService } from '../../service/http.service';
-import { TestPrintService } from '../../service/test-print.service';
 
 describe('CreateTestComponent', () => {
   let component: CreateTestComponent;
@@ -54,18 +53,11 @@ describe('CreateTestComponent', () => {
             getCreateTest: () => of({}),
             getFullExamples: () => of([]),
             getExampleFolders: () => of([]),
+            getFolders: () => of([]),
             createTest: () => of({}),
             saveTest: () => of({}),
             getConstructionImageUrl: () => '',
             getConstructionSolutionImageUrl: () => '',
-          },
-        },
-        {
-          provide: TestPrintService,
-          useValue: {
-            printTest: jasmine.createSpy('printTest'),
-            exportPdf: jasmine.createSpy('exportPdf').and.resolveTo(true),
-            exportWord: jasmine.createSpy('exportWord').and.resolveTo(true),
           },
         },
       ],

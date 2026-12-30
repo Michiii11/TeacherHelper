@@ -52,6 +52,7 @@ export type TestPrintLabels = {
   question: string;
   instruction?: string;
   taskImage?: string;
+  pageBreak?: string;
 };
 
 export type TestPrintOptions = {
@@ -71,101 +72,290 @@ export class TestPrintService {
   private readonly defaultImageWidth = 320;
   private readonly variablePattern = /\[\[([a-zA-Z_][a-zA-Z0-9_-]*)\]\]/g;
 
-  buildPreviewHtml(test: PrintableTest, selectedExamples: TestExampleDTO[], options: TestPrintOptions): string {
-    return `
-      <div class="test-print-root preview-mode">
-        ${this.buildSharedStyles()}
-        <div class="print-doc preview-doc">
-          ${this.buildSingleTestDocument(test, selectedExamples, options)}
-        </div>
-      </div>
-    `;
+  /**
+   * All three outputs use the same physical A4 geometry and browser-computed
+   * column fragmentation. Each sheet shows exactly one column of the flow;
+   * neither the preview width nor a decorative guide decides page breaks.
+   */
+  async buildPreviewHtml(test: PrintableTest, selectedExamples: TestExampleDTO[], options: TestPrintOptions): Promise<string> {
+    const sheets = await this.measureSheets(test, selectedExamples, { ...options, printCopies: 1 });
+    const pages = sheets.map((sheet, index) => {
+      const separator = index === 0 ? '' : `<div class="print-page-divider" aria-hidden="true"><span>${this.escapeHtml(options.labels.pageBreak || 'Seitenumbruch')}</span></div>`;
+      return `${separator}<div class="preview-paper">${sheet}</div>`;
+    }).join('');
+    return `<div class="test-print-root paginated-preview">${this.buildSharedStyles()}${this.buildSheetStyles()}${pages}</div>`;
   }
 
-  printTest(test: PrintableTest, selectedExamples: TestExampleDTO[], options: TestPrintOptions): boolean {
-    const printFrame = document.createElement('iframe');
-    printFrame.style.position = 'fixed';
-    printFrame.style.right = '0';
-    printFrame.style.bottom = '0';
-    printFrame.style.width = '0';
-    printFrame.style.height = '0';
-    printFrame.style.border = '0';
-
-    document.body.appendChild(printFrame);
-
-    const frameDocument = printFrame.contentWindow?.document;
-    if (!frameDocument || !printFrame.contentWindow) {
-      document.body.removeChild(printFrame);
+  async printTest(test: PrintableTest, selectedExamples: TestExampleDTO[], options: TestPrintOptions): Promise<boolean> {
+    let frame: HTMLIFrameElement | undefined;
+    try {
+      const sheets = await this.measureSheets(test, selectedExamples, options);
+      frame = this.createLayoutFrame(this.buildSheetDocument(test, options, sheets));
+      const doc = frame.contentDocument;
+      const win = frame.contentWindow;
+      if (!doc || !win) return false;
+      await this.waitForLayout(doc);
+      win.focus();
+      win.print();
+      return true;
+    } catch (error) {
+      console.error('Printing failed', error);
       return false;
+    } finally {
+      if (frame) {
+        const finishedFrame = frame;
+        setTimeout(() => finishedFrame.remove(), 500);
+      }
     }
-
-    frameDocument.open();
-    frameDocument.write(this.buildPrintHtml(test, selectedExamples, options));
-    frameDocument.close();
-
-    const cleanup = () => {
-      setTimeout(() => {
-        if (document.body.contains(printFrame)) {
-          document.body.removeChild(printFrame);
-        }
-      }, 500);
-    };
-
-    printFrame.onload = async () => {
-      await this.waitForImages(frameDocument);
-      printFrame.contentWindow?.focus();
-      printFrame.contentWindow?.print();
-      cleanup();
-    };
-
-    return true;
   }
 
   async exportPdf(test: PrintableTest, selectedExamples: TestExampleDTO[], options: TestPrintOptions): Promise<boolean> {
+    let frame: HTMLIFrameElement | undefined;
     try {
-      const html2pdfModule = await import('html2pdf.js');
-      const html2pdf = (html2pdfModule as any).default ?? html2pdfModule;
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import('html2canvas'), import('jspdf'),
+      ]);
+      const sheets = await this.measureSheets(test, selectedExamples, options);
+      frame = this.createLayoutFrame(this.buildSheetDocument(test, options, sheets));
+      const doc = frame.contentDocument;
+      if (!doc) return false;
+      await this.waitForLayout(doc);
 
-      const wrapper = document.createElement('div');
-      wrapper.style.position = 'fixed';
-      wrapper.style.left = '-100000px';
-      wrapper.style.top = '0';
-      wrapper.style.width = '210mm';
-      wrapper.style.background = '#fff';
-      wrapper.innerHTML = this.buildPdfBodyHtml(test, selectedExamples, options);
-
-      document.body.appendChild(wrapper);
-
-      const filename = this.buildFileName(test.name || options.labels.untitled || 'Test', 'pdf', options.includeSolutionSheet);
-
-      await html2pdf()
-        .set({
-          margin: [10, 10, 10, 10],
-          filename,
-          image: { type: 'jpeg', quality: 0.98 },
-          html2canvas: {
-            scale: 2,
-            useCORS: true,
-            logging: false,
-          },
-          jsPDF: {
-            unit: 'mm',
-            format: 'a4',
-            orientation: 'portrait',
-          },
-          pagebreak: {
-            mode: ['css', 'legacy'],
-          },
-        })
-        .from(wrapper)
-        .save();
-
-      document.body.removeChild(wrapper);
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      const pages = Array.from(doc.querySelectorAll<HTMLElement>('.print-sheet'));
+      if (!pages.length) return false;
+      await this.rasterizeExportMath(doc, pages);
+      // Render each measured sheet independently. html2pdf's automatic page
+      // splitting cannot share the browser's page layout and previously
+      // captured an offscreen wrapper as a blank page.
+      for (let index = 0; index < pages.length; index++) {
+        const canvas = await html2canvas(pages[index], {
+          scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff',
+        });
+        if (index > 0) pdf.addPage();
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.98), 'JPEG', 0, 0, 210, 297);
+      }
+      pdf.save(this.buildFileName(test.name || options.labels.untitled || 'Test', 'pdf', options.includeSolutionSheet));
       return true;
     } catch (error) {
       console.error('PDF export failed', error);
       return false;
+    } finally {
+      frame?.remove();
     }
+  }
+
+  /**
+   * html2canvas does not currently paint native MathML. Keep the original
+   * layout intact, and overlay native-rendered transparent PNG glyphs only
+   * on visible math fragments for the raster PDF. Browser printing itself
+   * still uses native, selectable MathML.
+   */
+  private async rasterizeExportMath(doc: Document, sheets: HTMLElement[]): Promise<void> {
+    const cache = new Map<string, Promise<string>>();
+    for (const sheet of sheets) {
+      const viewport = sheet.querySelector<HTMLElement>('.print-sheet-content');
+      if (!viewport) continue;
+      const bounds = viewport.getBoundingClientRect();
+      for (const math of Array.from(viewport.querySelectorAll('math'))) {
+        const rect = math.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0 || rect.right <= bounds.left ||
+          rect.left >= bounds.right || rect.bottom <= bounds.top || rect.top >= bounds.bottom) continue;
+        const styles = doc.defaultView!.getComputedStyle(math);
+        const fontSize = styles.fontSize;
+        const markup = new XMLSerializer().serializeToString(math);
+        const key = `${rect.width}|${rect.height}|${fontSize}|${markup}`;
+        let rendered = cache.get(key);
+        if (!rendered) {
+          rendered = this.renderMathImage(doc, markup, rect.width, rect.height, fontSize);
+          cache.set(key, rendered);
+        }
+        const img = doc.createElement('img');
+        Object.assign(img.style, {
+          position: 'absolute', pointerEvents: 'none',
+          left: `${rect.left - bounds.left}px`, top: `${rect.top - bounds.top}px`,
+          width: `${rect.width}px`, height: `${rect.height}px`, maxWidth: 'none',
+        });
+        img.src = await rendered;
+        viewport.appendChild(img);
+        await img.decode();
+        math.style.visibility = 'hidden';
+      }
+    }
+  }
+
+  private async renderMathImage(doc: Document, markup: string, width: number, height: number, fontSize: string): Promise<string> {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:${fontSize};color:#111;line-height:normal">${markup}</div></foreignObject></svg>`;
+    const image = doc.createElement('img');
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    await image.decode();
+    const canvas = doc.createElement('canvas');
+    canvas.width = Math.ceil(width * 3);
+    canvas.height = Math.ceil(height * 3);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Formula rasterization canvas unavailable');
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    if (!pixels.some((value, index) => index % 4 === 3 && value > 0)) {
+      throw new Error('Formula rasterization produced no visible content');
+    }
+    return canvas.toDataURL('image/png');
+  }
+
+  private createLayoutFrame(html: string): HTMLIFrameElement {
+    const frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.tabIndex = -1;
+    Object.assign(frame.style, {
+      position: 'fixed', left: '0', top: '0', width: '210mm', height: '297mm',
+      opacity: '0', pointerEvents: 'none', border: '0', zIndex: '-1',
+    });
+    document.body.appendChild(frame);
+    const doc = frame.contentDocument;
+    if (!doc) {
+      frame.remove();
+      throw new Error('Print layout document not available');
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    return frame;
+  }
+
+  private async waitForLayout(doc: Document): Promise<void> {
+    await Promise.all([this.waitForImages(doc), doc.fonts?.ready]);
+    // Force final layout, including decoded image dimensions and font metrics.
+    doc.documentElement.getBoundingClientRect();
+  }
+
+  private async measureSheets(test: PrintableTest, selectedExamples: TestExampleDTO[], options: TestPrintOptions): Promise<string[]> {
+    const student = this.buildSingleTestDocument(test, selectedExamples, options);
+    const solution = options.includeSolutionSheet
+      ? this.buildSolutionPagesHtml(test, selectedExamples, options)
+      : '';
+    const html = `<!doctype html><html><head><meta charset="utf-8">${this.buildSharedStyles()}${this.buildSheetStyles()}</head>
+      <body><div class="test-print-root">
+      <div class="print-flow">${student}</div>
+      ${solution ? `<div class="print-flow solution-flow">${solution}</div>` : ''}
+      </div></body></html>`;
+    const frame = this.createLayoutFrame(html);
+    try {
+      const doc = frame.contentDocument!;
+      const flows = Array.from(doc.querySelectorAll<HTMLElement>('.print-flow'));
+      const solutionSection = flows[1]?.querySelector(':scope > .solution-doc');
+      if (solutionSection) flows[1].innerHTML = solutionSection.innerHTML;
+      await this.waitForLayout(doc);
+      const toSheets = (flow: HTMLElement, isSolution: boolean): string[] => {
+        // The solution section was previously an outer page-break wrapper.
+        // Its contents must fragment exactly like student contents.
+        const columnWidth = flow.getBoundingClientRect().width;
+        if (!(columnWidth > 0)) throw new Error('Print page width not available');
+        // Use the actually laid out element fragments rather than scrollWidth,
+        // which also includes a long unbreakable item overflowing its column.
+        const firstX = flow.getBoundingClientRect().left;
+        let lastColumn = 0;
+        Array.from(flow.children).forEach(element => {
+          Array.from(element.getClientRects()).forEach(rect => {
+            if (rect.width > 0 && rect.height > 0) {
+              lastColumn = Math.max(lastColumn, Math.floor((rect.left - firstX + 1) / columnWidth));
+            }
+          });
+        });
+        const content = flow.innerHTML;
+        return Array.from({ length: lastColumn + 1 }, (_, index) =>
+          `<section class="print-sheet${isSolution ? ' solution-sheet' : ''}"><div class="print-sheet-content"><div class="print-flow" style="left:-${index * 180}mm">${content}</div></div></section>`
+        );
+      };
+      const studentSheets = toSheets(flows[0], false);
+      const copies = Math.max(1, Math.round(Number(options.printCopies || 1)));
+      return [
+        ...Array.from({ length: copies }, () => studentSheets).flat(),
+        ...(flows[1] ? toSheets(flows[1], true) : []),
+      ];
+    } finally {
+      frame.remove();
+    }
+  }
+
+  private buildSheetDocument(test: PrintableTest, options: TestPrintOptions, sheets: string[]): string {
+    return `<!doctype html><html lang="de"><head><meta charset="utf-8">
+      <title>${this.escapeHtml(test.name || options.labels.untitled || 'Test')}</title>
+      ${this.buildSharedStyles()}${this.buildSheetStyles()}</head>
+      <body><div class="test-print-root sheet-document">${sheets.join('')}</div></body></html>`;
+  }
+
+  private buildSheetStyles(): string {
+    return `<style>
+      .test-print-root .print-flow {
+        box-sizing: border-box;
+        width: 180mm;
+        height: 272mm;
+        column-width: 180mm;
+        column-gap: 0;
+        column-fill: auto;
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 12px;
+        line-height: normal;
+        color: #111;
+        text-align: left;
+        direction: ltr;
+        margin: 0;
+        padding: 0;
+      }
+      .test-print-root .print-flow .task { break-inside: avoid-column; }
+      .test-print-root .print-sheet {
+        box-sizing: border-box;
+        position: relative;
+        display: block;
+        width: 210mm;
+        height: 297mm;
+        padding: 15mm 10mm 10mm 20mm;
+        margin: 0;
+        overflow: hidden;
+        background: #fff;
+        color: #111;
+      }
+      .test-print-root .print-sheet-content {
+        position: relative;
+        width: 180mm;
+        height: 272mm;
+        overflow: hidden;
+      }
+      .test-print-root .print-sheet-content > .print-flow {
+        position: absolute;
+        top: 0;
+      }
+      .paginated-preview { container-type: inline-size; overflow-x: auto; }
+      .paginated-preview .preview-paper { width: 210mm; max-width: 100%; margin: 0 auto; }
+      .paginated-preview .print-sheet {
+        border-radius: 6px;
+        outline: 1px solid #d7deea;
+      }
+      @supports (zoom: calc(100cqw / 210mm)) {
+        .paginated-preview .print-sheet { zoom: min(1, calc(100cqw / 210mm)); }
+      }
+      .paginated-preview .print-page-divider {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #64748b;
+        font: 600 10px Arial, Helvetica, sans-serif;
+        text-transform: uppercase;
+        margin: 16px 0 12px;
+      }
+      .paginated-preview .print-page-divider::before,
+      .paginated-preview .print-page-divider::after {
+        content: "";
+        flex: 1;
+        border-top: 1px solid #aeb8c6;
+      }
+      @media print {
+        @page { size: A4; margin: 0; }
+        .sheet-document { width: 210mm; }
+        .sheet-document .print-sheet { break-after: page; page-break-after: always; }
+        .sheet-document .print-sheet:last-child { break-after: auto; page-break-after: auto; }
+      }
+    </style>`;
   }
 
   async exportWord(test: PrintableTest, selectedExamples: TestExampleDTO[], options: TestPrintOptions): Promise<boolean> {
@@ -208,21 +398,19 @@ export class TestPrintService {
 
 
   private async waitForImages(doc: Document): Promise<void> {
-    const images = Array.from(doc.images ?? []);
-
-    if (!images.length) {
-      return;
-    }
-
-    await Promise.all(images.map(image => {
-      if (image.complete) {
-        return Promise.resolve();
+    await Promise.all(Array.from(doc.images ?? []).map(async (image) => {
+      if (image.complete) return;
+      let timeout: ReturnType<typeof setTimeout>;
+      try {
+        await Promise.race([
+          image.decode().catch(() => undefined),
+          new Promise<never>((_, reject) => {
+            timeout = setTimeout(() => reject(new Error('Print image load timed out')), 15000);
+          }),
+        ]);
+      } finally {
+        clearTimeout(timeout!);
       }
-
-      return new Promise<void>(resolve => {
-        image.onload = () => resolve();
-        image.onerror = () => resolve();
-      });
     }));
   }
 
@@ -463,7 +651,7 @@ export class TestPrintService {
   private buildSharedStyles(): string {
     return `
       <style>
-        @page { size: A4; margin: 10mm; }
+        @page { size: A4; margin: 15mm 10mm 10mm 20mm; }
         * { box-sizing: border-box; }
         html, body { margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 12px; }
@@ -475,14 +663,6 @@ export class TestPrintService {
           margin: 0 auto;
           background: #fff;
           color: #111;
-        }
-        .preview-mode .print-doc {
-          border-radius: 16px;
-          border: 1px solid #d7deea;
-          box-shadow: 0 10px 30px rgba(15, 23, 42, 0.10);
-          padding: 2rem 2.2rem;
-          background: #ffffff;
-          color: #111111;
         }
         .brand-row {
           display: flex;
@@ -548,7 +728,19 @@ export class TestPrintService {
         .header-divider { border: none; border-top: 1px solid #222; margin: 10px 0 16px; }
         .task { page-break-inside: avoid; break-inside: avoid; }
         .task-head { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; margin-bottom: 8px; font-size: 14px; }
-        .task-points { white-space: nowrap; }
+        .task-points {
+          white-space: nowrap;
+          display: inline-flex;
+          align-items: center;
+          gap: 0.28em;
+        }
+        .points-line {
+          display: inline-block;
+          width: 1.8em;
+          height: 0.72em;
+          border-bottom: 1px solid #222;
+          flex: 0 0 1.8em;
+        }
         .preview-panel { line-height: 1.4; overflow-wrap: normal; word-break: normal; }
         .task-instruction, .task-question { margin: 0 0 10px; white-space: normal; overflow-wrap: normal; word-break: normal; }
         .task-instruction math, .task-question math, .solution-box math,
@@ -690,7 +882,7 @@ export class TestPrintService {
         .solution-note { margin: 0 0 10px; color: #555; }
         .free-space { width: 100%; }
         .free-space.medium { min-height: 90px; }
-        .free-space.large { min-height: 150px; }
+        .free-space.large { min-height: 72px; }
 
 
         /* Task content uses the same inner rendering rules as ExamplePreviewComponent,
@@ -834,11 +1026,12 @@ export class TestPrintService {
           margin-top: 0.75rem;
           table-layout: fixed;
         }
+
         .multiple-choice-preview td,
         .gap-fill-preview td,
         .gap-fill-preview th,
         .assign-preview td {
-          border: 1px solid #d7deea;
+          border: 1px solid #222;
           padding: 0.7rem 0.8rem;
           vertical-align: middle;
           overflow-wrap: normal;
@@ -889,6 +1082,73 @@ export class TestPrintService {
           --table-head-bg: #f8fafc;
         }
         ${this.previewRenderer.buildPreviewCss()}
+
+        /* Multiple choice + SELECT gap-fill:
+           medium-width table with a dedicated marking column on the right. */
+        .test-print-root .multiple-choice-preview {
+          display: block;
+          width: 100%;
+          max-width: 100%;
+        }
+
+        .test-print-root .gap-fill-preview {
+          display: flex;
+          width: 100%;
+          max-width: 100%;
+          align-items: flex-start;
+        }
+
+        .test-print-root .multiple-choice-preview table,
+        .test-print-root .gap-fill-preview table {
+          width: min(76%, 560px);
+          max-width: 100%;
+          table-layout: auto;
+          border-collapse: collapse;
+          border: 1px solid #222;
+        }
+
+        .test-print-root .multiple-choice-preview td,
+        .test-print-root .gap-fill-preview td {
+          border: 0;
+          border-bottom: 1px solid #222;
+          padding: 0.62rem 0.78rem;
+        }
+
+        .test-print-root .gap-fill-preview th {
+          border: 0;
+          border-bottom: 1px solid #222;
+          padding: 0.48rem 0.78rem;
+        }
+
+        .test-print-root .multiple-choice-preview tr:last-child td,
+        .test-print-root .gap-fill-preview tr:last-child td {
+          border-bottom: 0;
+        }
+
+        .test-print-root .multiple-choice-preview .mark-cell,
+        .test-print-root .gap-fill-preview .mark-cell {
+          width: 42px;
+          min-width: 42px;
+          padding-left: 0.4rem;
+          padding-right: 0.4rem;
+          text-align: center;
+          white-space: nowrap;
+          border-left: 1px solid #222;
+          font-weight: 700;
+        }
+
+        /* Zuordnung: gleicher dunkler Rahmen wie Multiple Choice / Lückentext.
+           Diese Regeln stehen bewusst nach buildPreviewCss(), damit die dortigen
+           hellgrauen Standardrahmen nicht mehr darüberliegen. */
+        .test-print-root .assign-preview table {
+          border-collapse: collapse;
+          border: 1px solid #222;
+        }
+
+        .test-print-root .assign-preview td {
+          border: 1px solid #222;
+        }
+
         @media print {
           .preview-panel {
             background: #fff;
@@ -1189,7 +1449,16 @@ export class TestPrintService {
     const header = `
       <div class="task-head">
         <div class="task-title">${this.escapeHtml(exampleLabel)} ${index + 1}: ${taskTitle ? this.escapeHtml(taskTitle) : ''}</div>
-        <div class="task-points">(${isSolution ? this.escapeHtml(entry.points || '__') : '__'} / ${this.escapeHtml(entry.points || '__')} P.)</div>
+        <div class="task-points">(
+          ${isSolution
+      ? (Number(entry.points) > 0 ? this.escapeHtml(entry.points) : '<span class="points-line"></span>')
+      : '<span class="points-line"></span>'}
+          /
+          ${Number(entry.points) > 0
+      ? this.escapeHtml(entry.points)
+      : '<span class="points-line"></span>'}
+          P.)
+        </div>
       </div>
     `;
 
@@ -1381,7 +1650,7 @@ export class TestPrintService {
               ${(example.options ?? []).map((opt: Option) => `
                 <tr>
                   <td>${this.formatMultiline(opt.text, example.variables)}</td>
-                  <td class="small checkbox-cell">${isSolution && opt.correct ? '☒' : '☐'}</td>
+                  <td class="small mark-cell">${isSolution && opt.correct ? '✓' : '&nbsp;'}</td>
                 </tr>
               `).join('')}
             </table>
@@ -1398,7 +1667,7 @@ export class TestPrintService {
                   ${(gap.options ?? []).map((opt: Option) => `
                     <tr>
                       <td>${this.formatMultiline(opt.text, example.variables)}</td>
-                      <td class="small checkbox-cell">${isSolution && opt.correct ? '☒' : '☐'}</td>
+                      <td class="small mark-cell">${isSolution && opt.correct ? '✓' : '&nbsp;'}</td>
                     </tr>
                   `).join('')}
                 </table>

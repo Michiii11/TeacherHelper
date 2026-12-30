@@ -22,7 +22,8 @@ public record SubscriptionDTO(
             long examples,
             long tests,
             long schoolUsers,
-            int maxCollectionMembers
+            int maxCollectionMembers,
+            long schoolReservedUsers
     ) {}
 
     public record LimitsDTO(

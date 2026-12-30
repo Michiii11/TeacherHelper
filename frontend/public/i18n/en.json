@@ -197,7 +197,7 @@
         "chooseSchool": "Choose School",
         "switchToSchool": "Switch to School",
         "note": "Plan changes happen directly here. Switching to Free schedules cancellation for the end of the paid billing period.",
-        "schoolMinimumUsage": "Your current usage requires at least {{minimumSeats}} seats.",
+        "schoolMinimumUsage": "Your collections, members and pending invitations require at least {{minimumSeats}} seats.",
         "proUsageTooHigh": "To switch to Pro, first reduce your usage to at most 5 collections, 500 exercises, 50 tests and 5 members per collection.",
         "adminManaged": "This subscription is managed by an administrator. Plan changes are not available here."
       },
@@ -214,7 +214,7 @@
         "cancellationScheduled": "Cancellation scheduled. Your plan remains active until the end of the billing period.",
         "cancelError": "Subscription could not be cancelled.",
         "portalError": "Subscription management could not be opened.",
-        "schoolCapacityBelowUsage": "Your current usage requires more seats or collections. The School plan must have at least {{minimumSeats}} seats.",
+        "schoolCapacityBelowUsage": "Your collections, members and pending invitations require at least {{minimumSeats}} seats in the School plan.",
         "proCapacityBelowUsage": "Your current usage exceeds the Pro limits. Reduce collections, exercises, tests or members first."
       },
       "overLimit": {
@@ -880,6 +880,8 @@
       "oldest": "Oldest first"
     },
     "preview": {
+      "pageBreak": "Page break",
+      "printError": "Could not open the print preview.",
       "previewTitle": "Preview",
       "name": "Name",
       "class": "Class",
@@ -1611,7 +1613,7 @@
     "collectionNameEmpty": "Please enter a collection name.",
     "collectionNameExists": "A collection with this name already exists.",
     "userNotFound": "The user could not be found.",
-    "schoolCapacityBelowUsage": "The requested School capacity is below your current usage. At least {{minimumSeats}} seats are required.",
+    "schoolCapacityBelowUsage": "Your collections, members and pending invitations require at least {{minimumSeats}} seats.",
     "proCapacityBelowUsage": "Your current usage exceeds the Pro limits. Reduce collections, exercises, tests or members first."
   }
 }

@@ -62,7 +62,7 @@ export class ApiErrorMessageService {
   }
 
   private extractCode(error: any): string | null {
-    const objectCode = error?.error?.code;
+    const objectCode = this.getErrorBody(error)?.code;
     if (typeof objectCode === 'string' && objectCode.trim()) {
       return objectCode.trim();
     }
@@ -79,8 +79,9 @@ export class ApiErrorMessageService {
   }
 
   private extractBackendMessage(error: any): string | null {
-    if (typeof error?.error?.message === 'string' && error.error.message.trim()) {
-      return error.error.message.trim();
+    const body = this.getErrorBody(error);
+    if (typeof body?.message === 'string' && body.message.trim()) {
+      return body.message.trim();
     }
 
     if (typeof error?.error === 'string') {
@@ -98,8 +99,24 @@ export class ApiErrorMessageService {
     return null;
   }
 
-  private extractParams(error: any): Record<string, unknown> {
+  // Some endpoints return text on success. Angular's responseType: 'text'
+  // means that their structured error responses also arrive as strings.
+  private getErrorBody(error: any): any {
     const body = error?.error;
+    if (typeof body !== 'string') return body;
+
+    const value = body.trim();
+    if (!value.startsWith('{') || !value.endsWith('}')) return body;
+
+    try {
+      return JSON.parse(value);
+    } catch {
+      return body;
+    }
+  }
+
+  private extractParams(error: any): Record<string, unknown> {
+    const body = this.getErrorBody(error);
 
     if (!body || typeof body !== 'object') {
       return {};
