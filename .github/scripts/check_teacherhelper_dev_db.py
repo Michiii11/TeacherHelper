@@ -73,13 +73,16 @@ def main():
         fail("DEV database credentials are not directly available; no secret lookup attempted.")
     params = urllib.parse.parse_qs(url.query)
     sslmode = params.get("sslmode", ["require" if params.get("ssl") == ["true"] else "prefer"])[0]
-    options = "-c default_transaction_read_only=on -c statement_timeout=5000"
     try:
         with psycopg.connect(
             host=url.hostname, port=url.port or 5432,
             dbname=dev_target[2], user=dev["DB_USER"], password=dev["DB_PASSWORD"],
-            sslmode=sslmode, connect_timeout=10, options=options,
+            sslmode=sslmode, connect_timeout=10, autocommit=True,
         ) as connection:
+            # Pooler-compatible start: explicitly open a read-only transaction,
+            # without a custom startup parameter that some poolers reject.
+            connection.execute("BEGIN READ ONLY")
+            connection.execute("SET LOCAL statement_timeout = '5s'")
             rows = connection.execute(
                 "SELECT version, checksum, success FROM public.flyway_schema_history "
                 "WHERE version IS NOT NULL ORDER BY installed_rank"
@@ -92,8 +95,30 @@ def main():
                 "SELECT to_regclass('public.app_user') IS NOT NULL AND "
                 "to_regclass('public.payment_record') IS NOT NULL"
             ).fetchone()[0]
-    except Exception:
-        fail("Read-only DEV Flyway history query could not be completed.")
+            connection.execute("ROLLBACK")
+    except Exception as error:
+        # Only report classified, non-sensitive diagnostic information.
+        # Never pass the actual server error, URL, credentials or host to logs.
+        message = str(error).lower()
+        reason = "unclassified"
+        for fragment, classification in (
+            ("timeout", "timeout"),
+            ("could not translate host name", "name resolution"),
+            ("connection refused", "connection refused"),
+            ("network is unreachable", "network unreachable"),
+            ("password authentication failed", "authentication failed"),
+            ("certificate verify failed", "TLS verification"),
+            ("does not exist", "missing table or database"),
+            ("permission denied", "permissions"),
+            ("unsupported startup parameter", "pooler parameter"),
+        ):
+            if fragment in message:
+                reason = classification
+                break
+        state = getattr(error, "sqlstate", None) or "not supplied"
+        if not (isinstance(state, str) and len(state) == 5 and state.isalnum()):
+            state = "not supplied"
+        fail(f"Read-only DEV Flyway history query failed ({reason}; SQLSTATE {state}).")
     if not orders or not billing:
         fail("Expected DEV tables are missing.")
     migrations = pathlib.Path("backend/src/main/resources/db/migration")
